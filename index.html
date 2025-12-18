@@ -1,0 +1,131 @@
+<!DOCTYPE html><html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>Brainrot Heist 3D</title>
+<style>
+html,body{margin:0;padding:0;overflow:hidden;background:#000;font-family:Arial}
+#ui{position:fixed;top:10px;left:10px;color:#fff;z-index:10;font-size:14px}
+#ui button{margin:2px;padding:6px 10px}
+#joystick{position:fixed;bottom:20px;left:20px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.1)}
+#stick{width:50px;height:50px;background:#fff;border-radius:50%;position:absolute;left:35px;top:35px}
+#lockBtn{position:fixed;right:20px;bottom:20px;padding:12px}
+#settings{position:fixed;top:10px;right:10px;background:#111;padding:8px}
+</style>
+</head>
+<body>
+<div id="ui">💰 <span id="money">0</span><br>Base Lv <span id="baseLv">1</span></div>
+<div id="settings">
+<label><input type="checkbox" id="potato"> Potato</label><br>
+<label>Music <input type="range" id="music" min="0" max="1" step="0.1" value="0.5"></label>
+</div>
+<div id="joystick"><div id="stick"></div></div>
+<button id="lockBtn">🔒 Lock Base</button><script src="https://cdn.jsdelivr.net/npm/three@0.158/build/three.min.js"></script><script>
+/* ================= CONFIG ================= */
+const START_MONEY = 300
+let money = START_MONEY
+let baseLevel = 1
+let incomeMultiplier = 1
+let baseLocked=false,lockTime=60,lockTimer=0
+
+/* ================= THREE ================= */
+const scene=new THREE.Scene()
+// BACKGROUND
+scene.background = new THREE.Color(0x87ceeb) // langit biru
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,100)
+camera.position.set(0,6,6)
+const renderer=new THREE.WebGLRenderer({antialias:true})
+renderer.setSize(innerWidth,innerHeight)
+document.body.appendChild(renderer.domElement)
+// LIGHT
+scene.add(new THREE.HemisphereLight(0xffffff,0x444444,1.2))
+const dirLight = new THREE.DirectionalLight(0xffffff,0.8)
+dirLight.position.set(5,10,5)
+scene.add(dirLight)(0xffffff,0x444444,1.2))
+
+/* ================= MAP ================= */
+// FLOOR
+const floor=new THREE.Mesh(
+ new THREE.PlaneGeometry(50,50),
+ new THREE.MeshStandardMaterial({color:0x228B22})
+)
+floor.rotation.x=-Math.PI/2
+scene.add(floor)
+
+// MAP WALLS (BATU)
+const wallMat = new THREE.MeshStandardMaterial({color:0x777777})
+const wallH = 4
+const wallT = 1
+
+function makeWall(w,h,d,x,z){
+ const wall = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), wallMat)
+ wall.position.set(x,h/2,z)
+ scene.add(wall)
+}
+
+// DEPAN & BELAKANG
+makeWall(50, wallH, wallT, 0, -25)
+makeWall(50, wallH, wallT, 0, 25)
+
+// KIRI & KANAN
+makeWall(wallT, wallH, 50, -25, 0)
+makeWall(wallT, wallH, 50, 25, 0)
+
+const redCarpet=new THREE.Mesh(new THREE.PlaneGeometry(4,4),new THREE.MeshBasicMaterial({color:0xff0000}))
+redCarpet.rotation.x=-Math.PI/2
+scene.add(redCarpet)
+
+/* ================= PLAYER ================= */
+const player=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,1.8,8),new THREE.MeshStandardMaterial({color:0xffffff}))
+player.position.y=0.9
+scene.add(player)
+
+/* ================= BASE ================= */
+const base=new THREE.Mesh(new THREE.BoxGeometry(4,2,4),new THREE.MeshStandardMaterial({color:0x0066ff}))
+base.position.set(-8,1,0)
+scene.add(base)
+
+/* ================= BRAINROT ================= */
+const brainrotRarities=[
+{name:'Common',chance:40,color:0xaaa,price:50},
+{name:'Uncommon',chance:25,color:0x55ff55,price:100},
+{name:'Rare',chance:15,color:0x55ffff,price:250},
+{name:'Epic',chance:10,color:0xaa55ff,price:600},
+{name:'Legendary',chance:5,color:0xffaa00,price:1500},
+{name:'Mythic',chance:3,color:0xff5555,price:3000},
+{name:'Brainrot God',chance:1.5,color:0xffff00,price:8000},
+{name:'Secret',chance:0.4,color:0x000000,price:20000},
+{name:'OG-A',chance:0.05,color:0xffffff,price:99999},
+{name:'OG-B',chance:0.05,color:0xffdddd,price:99999}
+]
+const brainrots=[]
+function rollRarity(){let r=Math.random()*100,s=0;for(const rar of brainrotRarities){s+=rar.chance;if(r<=s)return rar}return brainrotRarities[0]}
+function spawnBrainrot(){const rar=rollRarity();const b=new THREE.Mesh(new THREE.SphereGeometry(.4,16,16),new THREE.MeshStandardMaterial({color:rar.color,emissive:rar.color,emissiveIntensity:.4}));b.position.set(0,.5,0);b.userData={rarity:rar,owner:null,t:0};scene.add(b);brainrots.push(b)}
+spawnBrainrot()
+
+/* ================= JOYSTICK ================= */
+let joy={x:0,y:0}
+const js=document.getElementById('joystick'),stick=document.getElementById('stick')
+js.addEventListener('touchmove',e=>{const r=js.getBoundingClientRect();const t=e.touches[0];let x=t.clientX-r.left-60,y=t.clientY-r.top-60;const d=Math.hypot(x,y);if(d>40){x*=40/d;y*=40/d}stick.style.left=60+x-25+'px';stick.style.top=60+y-25+'px';joy.x=x/40;joy.y=y/40})
+js.addEventListener('touchend',()=>{joy.x=joy.y=0;stick.style.left='35px';stick.style.top='35px'})
+
+/* ================= LOCK ================= */
+document.getElementById('lockBtn').onclick=()=>{if(!baseLocked){baseLocked=true;lockTimer=lockTime+baseLevel*10}}
+
+/* ================= LOOP ================= */
+setInterval(()=>{
+ const inside=player.position.distanceTo(base.position)<2.5
+ brainrots.forEach(b=>{b.userData.t+=.05;b.position.y=.5+Math.sin(b.userData.t)*.1;if(b.userData.owner===0&&inside&&!baseLocked)money+=b.userData.rarity.price*0.5*incomeMultiplier})
+ document.getElementById('money').innerText=Math.floor(money)
+},1000)
+
+function animate(){requestAnimationFrame(animate)
+ if(baseLocked){lockTimer-=1/60;if(lockTimer<=0)baseLocked=false}
+ player.position.x+=joy.x*.1
+ player.position.z+=joy.y*.1
+ camera.lookAt(player.position)
+ renderer.render(scene,camera)
+}
+animate()
+</script></body>
+</html>
